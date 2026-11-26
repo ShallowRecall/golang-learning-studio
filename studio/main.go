@@ -20,6 +20,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net/http"
@@ -63,11 +64,19 @@ type SaveExerciseRequest struct {
 
 func main() {
 	addr := flag.String("addr", "127.0.0.1:8080", "HTTP 服务监听地址")
+	exportDir := flag.String("export", "", "导出纯静态站点到指定目录（用于 GitHub Pages 部署）")
 	flag.Parse()
 
 	rootDir, err := detectWorkspaceRoot()
 	if err != nil {
 		log.Fatalf("未找到 go.mod 工作区根目录: %v", err)
+	}
+
+	if *exportDir != "" {
+		if err := exportStaticSite(rootDir, *exportDir); err != nil {
+			log.Fatalf("导出静态站点失败: %v", err)
+		}
+		return
 	}
 
 	mux := http.NewServeMux()
@@ -82,26 +91,7 @@ func main() {
 
 	// API: 获取全部课程文档、源码与练习题
 	mux.HandleFunc("GET /api/lessons", func(w http.ResponseWriter, r *http.Request) {
-		items := make([]LessonPayload, 0, len(lessonsCatalog))
-		for _, meta := range lessonsCatalog {
-			item := LessonPayload{
-				LessonMeta:   meta,
-				Readme:       readFileText(filepath.Join(rootDir, meta.LessonDir, "README.md")),
-				MainCode:     readFileText(filepath.Join(rootDir, meta.LessonDir, "main.go")),
-				ExtraCodes:   make(map[string]string),
-				ExerciseCode: readFileText(filepath.Join(rootDir, meta.ExerciseDir, "exercise.go")),
-				ExerciseTest: readFileText(filepath.Join(rootDir, meta.ExerciseDir, "exercise_test.go")),
-			}
-			for _, extra := range meta.ExtraFiles {
-				item.ExtraCodes[extra] = readFileText(filepath.Join(rootDir, meta.LessonDir, extra))
-			}
-			items = append(items, item)
-		}
-		writeJSON(w, http.StatusOK, map[string]any{
-			"workspace": rootDir,
-			"intro":     readFileText(filepath.Join(rootDir, "README.md")),
-			"lessons":   items,
-		})
+		writeJSON(w, http.StatusOK, buildLessonsPayload(rootDir, true))
 	})
 
 	// API: 在受控超时环境下执行 go run / go test / -race / 沙盒代码
@@ -282,4 +272,148 @@ func writeJSON(w http.ResponseWriter, status int, data any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(data)
+}
+
+func buildLessonsPayload(rootDir string, includeWorkspace bool) map[string]any {
+	items := make([]LessonPayload, 0, len(lessonsCatalog))
+	for _, meta := range lessonsCatalog {
+		item := LessonPayload{
+			LessonMeta:   meta,
+			Readme:       readFileText(filepath.Join(rootDir, meta.LessonDir, "README.md")),
+			MainCode:     readFileText(filepath.Join(rootDir, meta.LessonDir, "main.go")),
+			ExtraCodes:   make(map[string]string),
+			ExerciseCode: readFileText(filepath.Join(rootDir, meta.ExerciseDir, "exercise.go")),
+			ExerciseTest: readFileText(filepath.Join(rootDir, meta.ExerciseDir, "exercise_test.go")),
+		}
+		for _, extra := range meta.ExtraFiles {
+			item.ExtraCodes[extra] = readFileText(filepath.Join(rootDir, meta.LessonDir, extra))
+		}
+		items = append(items, item)
+	}
+	res := map[string]any{
+		"intro":   readFileText(filepath.Join(rootDir, "README.md")),
+		"lessons": items,
+	}
+	if includeWorkspace {
+		res["workspace"] = rootDir
+	}
+	return res
+}
+
+func exportStaticSite(rootDir, outDir string) error {
+	cleanOut := filepath.Clean(outDir)
+	absOut, err := filepath.Abs(cleanOut)
+	if err != nil {
+		return err
+	}
+	absRoot, err := filepath.Abs(rootDir)
+	if err != nil {
+		return err
+	}
+	if cleanOut == "." || cleanOut == "/" || absOut == "/" || absOut == absRoot {
+		return fmt.Errorf("拒绝清空受保护目录: %q", outDir)
+	}
+
+	if err := os.RemoveAll(absOut); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(absOut, 0o755); err != nil {
+		return err
+	}
+
+	// 写入 .nojekyll，避免 GitHub Pages Jekyll 处理器忽略或改写静态资源
+	if err := os.WriteFile(filepath.Join(absOut, ".nojekyll"), []byte(""), 0o644); err != nil {
+		return err
+	}
+
+	// 1. 导出前端静态资源（web/*）
+	subWeb, err := fs.Sub(webFS, "web")
+	if err != nil {
+		return err
+	}
+	err = fs.WalkDir(subWeb, ".", func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if path == "." {
+			return nil
+		}
+		target := filepath.Join(absOut, filepath.FromSlash(path))
+		if d.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		data, err := fs.ReadFile(subWeb, path)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(target, data, 0o644)
+	})
+	if err != nil {
+		return err
+	}
+
+	// 2. 覆盖 config.js 为纯静态模式标记
+	if err := os.WriteFile(filepath.Join(absOut, "config.js"), []byte("window.__GO_STUDIO_STATIC__ = true;\n"), 0o644); err != nil {
+		return err
+	}
+
+	// 3. 导出离线课程数据包 api/lessons.json
+	apiDir := filepath.Join(absOut, "api")
+	if err := os.MkdirAll(apiDir, 0o755); err != nil {
+		return err
+	}
+	payload := buildLessonsPayload(rootDir, false)
+	jsonBytes, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(apiDir, "lessons.json"), jsonBytes, 0o644); err != nil {
+		return err
+	}
+
+	// 4. 复制插图等静态资源目录 assets/
+	assetsSrc := filepath.Join(rootDir, "assets")
+	if _, err := os.Stat(assetsSrc); err == nil {
+		if err := copyDir(assetsSrc, filepath.Join(absOut, "assets")); err != nil {
+			return err
+		}
+	}
+
+	fmt.Printf("静态站点导出完成: %s (共导出 %d 课，数据包 %.1f KB)\n",
+		absOut, len(lessonsCatalog), float64(len(jsonBytes))/1024.0)
+	return nil
+}
+
+func copyDir(srcDir, dstDir string) error {
+	return filepath.WalkDir(srcDir, func(path string, d fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if d.Name() == ".DS_Store" {
+			return nil
+		}
+		rel, err := filepath.Rel(srcDir, path)
+		if err != nil {
+			return err
+		}
+		target := filepath.Join(dstDir, rel)
+		if d.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		in, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		defer in.Close()
+
+		out, err := os.Create(target)
+		if err != nil {
+			return err
+		}
+		if _, err := io.Copy(out, in); err != nil {
+			_ = out.Close()
+			return err
+		}
+		return out.Close()
+	})
 }

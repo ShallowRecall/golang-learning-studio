@@ -34,8 +34,10 @@
   };
 
   const state = {
+    isStaticMode: Boolean(window.__GO_STUDIO_STATIC__),
     introMarkdown: "",
     lessons: [],
+    initialExerciseCodes: {},
     currentLessonId: "00",
     currentMode: "readme",
     currentFileKey: "main.go",
@@ -53,6 +55,7 @@
       doneLessons: {},
       quizAnswers: {},
       passedExercises: {},
+      exerciseDrafts: {},
       notes: {},
       highlights: {},
       theme: "light",
@@ -72,6 +75,7 @@
           doneLessons: parsed.doneLessons || {},
           quizAnswers: parsed.quizAnswers || {},
           passedExercises: parsed.passedExercises || {},
+          exerciseDrafts: parsed.exerciseDrafts || {},
           notes: parsed.notes || {},
           highlights: parsed.highlights || {},
           selectionToolbarEnabled: parsed.selectionToolbarEnabled !== false
@@ -129,16 +133,29 @@
     applySettings();
     bindGlobalEvents();
 
+    const dataUrl = state.isStaticMode ? "./api/lessons.json" : "./api/lessons";
     try {
-      const res = await fetch("/api/lessons");
+      const res = await fetch(dataUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       state.introMarkdown = data.intro || "";
       state.lessons = data.lessons || [];
+      state.initialExerciseCodes = {};
+      state.lessons.forEach((l) => {
+        state.initialExerciseCodes[l.id] = l.exerciseCode || "";
+      });
     } catch (err) {
-      document.getElementById("currentLessonTitle").textContent = "无法连接到本地 Go 学习服务";
-      document.getElementById("lessonReadmeView").innerHTML =
-        `<p>请确认已执行 <code>go run ./studio</code> 并检查网络请求：${escapeHtml(String(err))}</p>`;
+      document.getElementById("currentLessonTitle").textContent = state.isStaticMode
+        ? "静态课程数据加载失败"
+        : "无法连接到本地 Go 学习服务";
+      document.getElementById("lessonReadmeView").innerHTML = state.isStaticMode
+        ? `<p>未能读取 <code>./api/lessons.json</code>，请检查静态站点部署文件是否完整：${escapeHtml(String(err))}</p>`
+        : `<p>请确认已执行 <code>go run ./studio</code> 并检查网络请求：${escapeHtml(String(err))}</p>`;
       return;
+    }
+
+    if (state.isStaticMode) {
+      applyStaticModeUI();
     }
 
     const params = new URLSearchParams(window.location.search);
@@ -157,6 +174,20 @@
     window.InteractiveLabs.render(state.currentLab, document.getElementById("labStage"));
     updateStatsBar();
     updateToc();
+  }
+
+  function applyStaticModeUI() {
+    const runBtn = document.getElementById("btnRunLesson");
+    const raceBtn = document.getElementById("btnRunRace");
+    const testBtn = document.getElementById("btnRunTest");
+    const sandboxBtn = document.getElementById("btnRunSandbox");
+    const gradeBtn = document.getElementById("btnGradeExercise");
+
+    if (runBtn) runBtn.textContent = "📋 复制 go run 命令";
+    if (raceBtn) raceBtn.textContent = "⚡ 复制 -race 命令";
+    if (testBtn) testBtn.textContent = "🧪 复制 go test 命令";
+    if (sandboxBtn) sandboxBtn.textContent = "📋 复制沙盒代码";
+    if (gradeBtn) gradeBtn.textContent = "💾 暂存草稿 & 复制判题命令";
   }
 
   function bindGlobalEvents() {
@@ -187,9 +218,9 @@
     // 搜索框
     document.getElementById("lessonSearch").oninput = () => renderSidebar();
 
-    // 复制链接按钮
+    // 复制链接按钮（兼容本地根路径与 GitHub Pages 子路径）
     document.getElementById("btnCopyLink").onclick = () => {
-      const url = `${window.location.origin}/?lesson=${encodeURIComponent(state.currentLessonId)}`;
+      const url = `${window.location.origin}${window.location.pathname}?lesson=${encodeURIComponent(state.currentLessonId)}`;
       copyText(url);
       const btn = document.getElementById("btnCopyLink");
       const label = btn.querySelector("span");
@@ -335,7 +366,7 @@
     document.getElementById("btnGradeExercise").onclick = gradeExercise;
     document.getElementById("btnResetExercise").onclick = resetExercise;
 
-    // 编辑器支持 Tab 键缩进
+    // 编辑器支持 Tab 键缩进 + 静态模式下练习草稿自动保存
     ["sandboxEditor", "exerciseEditor"].forEach((id) => {
       const el = document.getElementById(id);
       el.addEventListener("keydown", (e) => {
@@ -347,6 +378,12 @@
           el.selectionStart = el.selectionEnd = start + 1;
         }
       });
+    });
+
+    document.getElementById("exerciseEditor").addEventListener("input", (e) => {
+      if (!state.isStaticMode || state.currentLessonId === "00") return;
+      state.progress.exerciseDrafts[state.currentLessonId] = e.target.value;
+      saveProgress();
     });
 
     // 精讲笔记内部相对链接拦截（跳源码、跳转对应课程，并处理高亮点击）
@@ -941,6 +978,13 @@
       renderFilePills(lesson);
       renderCodeViewer(lesson.mainCode);
       renderQuizAndExercise(lesson);
+      if (state.isStaticMode) {
+        const metaEl = document.getElementById("terminalMeta");
+        const outEl = document.getElementById("lessonTerminal");
+        metaEl.className = "terminal-meta";
+        metaEl.textContent = "GitHub Pages 静态预览模式";
+        outEl.textContent = `当前为静态部署站点，浏览器端无 Go 编译器。\n点击上方按钮可一键复制本地执行命令：\n  $ go run ./${lesson.lessonDir}\n\n若要在浏览器里直接一键编译运行与自动判题，请在本地克隆仓库后执行：\n  $ go run ./studio`;
+      }
     }
 
     reRenderReadmeWithHighlights();
@@ -1018,12 +1062,30 @@
   async function runCurrentLesson(mode) {
     const metaEl = document.getElementById("terminalMeta");
     const outEl = document.getElementById("lessonTerminal");
+
+    if (state.isStaticMode) {
+      const lesson = getLesson(state.currentLessonId);
+      if (!lesson) return;
+      let cmd = `go run ./${lesson.lessonDir}`;
+      if (mode === "race") cmd = `go run -race ./${lesson.lessonDir}`;
+      else if (mode === "test") cmd = `go test -v ./${lesson.lessonDir}`;
+      copyText(cmd);
+      metaEl.className = "terminal-meta ok";
+      metaEl.textContent = `已复制本地执行命令（GitHub Pages 静态预览模式）`;
+      outEl.textContent =
+        `✅ 已复制到剪贴板，请在本地项目根目录终端运行：\n` +
+        `$ ${cmd}\n\n` +
+        `💡 若想在浏览器里直接点击编译并查看输出，请在本地执行：\n` +
+        `$ go run ./studio`;
+      return;
+    }
+
     metaEl.className = "terminal-meta";
     metaEl.textContent = "正在编译并运行...";
     outEl.textContent = "$ 执行中，请稍候...";
 
     try {
-      const res = await fetch("/api/run", {
+      const res = await fetch("./api/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lessonId: state.currentLessonId, mode })
@@ -1043,12 +1105,25 @@
     const code = document.getElementById("sandboxEditor").value;
     const metaEl = document.getElementById("terminalMeta");
     const outEl = document.getElementById("lessonTerminal");
+
+    if (state.isStaticMode) {
+      copyText(code);
+      metaEl.className = "terminal-meta ok";
+      metaEl.textContent = "已复制沙盒代码（静态站点无后端编译环境）";
+      outEl.textContent =
+        `✅ 已复制你修改后的 Go 代码到剪贴板！\n\n` +
+        `运行方式二选一：\n` +
+        `1. 本地启动完整工作台直接运行：go run ./studio\n` +
+        `2. 粘贴到 Go 官方在线运行器：https://go.dev/play/`;
+      return;
+    }
+
     metaEl.className = "terminal-meta";
     metaEl.textContent = "正在沙盒中运行...";
     outEl.textContent = "$ go run (sandbox)...";
 
     try {
-      const res = await fetch("/api/run", {
+      const res = await fetch("./api/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode: "sandbox", code })
@@ -1171,11 +1246,18 @@
 
     document.getElementById("exerciseHeading").textContent = `第 ${lesson.id} 课 · 编程练习与自动判题`;
     document.getElementById("exerciseFileLabel").textContent = `${lesson.exerciseDir}/exercise.go`;
-    document.getElementById("exerciseEditor").value = lesson.exerciseCode || "";
+    const draftCode = state.isStaticMode ? state.progress.exerciseDrafts[lesson.id] : undefined;
+    document.getElementById("exerciseEditor").value = draftCode !== undefined ? draftCode : lesson.exerciseCode || "";
     renderCodeViewer(lesson.exerciseTest || "", document.getElementById("exerciseTestView"));
-    document.getElementById("exerciseTerminal").textContent = state.progress.passedExercises[lesson.id]
-      ? "✅ 本课练习已通过 go test -v -race（可继续修改并重新验证）"
-      : "点击「💾 保存并运行 go test 判题」开始自动验证...";
+    if (state.isStaticMode) {
+      document.getElementById("exerciseTerminal").textContent =
+        "GitHub Pages 静态预览模式：编辑器改动会自动暂存在浏览器 localStorage。\n点击「💾 暂存草稿 & 复制判题命令」可复制本地判题命令：\n  $ go test -v -race ./" +
+        lesson.exerciseDir;
+    } else {
+      document.getElementById("exerciseTerminal").textContent = state.progress.passedExercises[lesson.id]
+        ? "✅ 本课练习已通过 go test -v -race（可继续修改并重新验证）"
+        : "点击「💾 保存并运行 go test 判题」开始自动验证...";
+    }
   }
 
   async function gradeExercise() {
@@ -1185,10 +1267,24 @@
     lesson.exerciseCode = code;
 
     const term = document.getElementById("exerciseTerminal");
+    if (state.isStaticMode) {
+      state.progress.exerciseDrafts[lesson.id] = code;
+      saveProgress();
+      const cmd = `go test -v -race ./${lesson.exerciseDir}`;
+      copyText(cmd);
+      term.textContent =
+        `✅ 草稿已自动保存至浏览器本地存储（刷新不丢失）。\n` +
+        `✅ 已复制本地判题命令到剪贴板：\n` +
+        `$ ${cmd}\n\n` +
+        `💡 若想在网页端直接自动保存文件并执行判题，请在本地运行：\n` +
+        `$ go run ./studio`;
+      return;
+    }
+
     term.textContent = "$ 正在保存并运行 go test -v -race ...";
 
     try {
-      const res = await fetch("/api/exercise/save", {
+      const res = await fetch("./api/exercise/save", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lessonId: lesson.id, code })
@@ -1207,8 +1303,18 @@
   async function resetExercise() {
     const lesson = getLesson(state.currentLessonId);
     if (!lesson) return;
+    if (state.isStaticMode) {
+      delete state.progress.exerciseDrafts[lesson.id];
+      saveProgress();
+      const orig = state.initialExerciseCodes[lesson.id] ?? lesson.exerciseCode ?? "";
+      lesson.exerciseCode = orig;
+      document.getElementById("exerciseEditor").value = orig;
+      document.getElementById("exerciseTerminal").textContent = "已清空本地暂存草稿，并恢复为初始练习模板。";
+      return;
+    }
+
     try {
-      const res = await fetch("/api/exercise/reset", {
+      const res = await fetch("./api/exercise/reset", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ lessonId: lesson.id })
@@ -1471,7 +1577,7 @@
   function inlineMd(str) {
     return escapeHtml(str)
       .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => {
-        const cleanSrc = src.replace(/^(\.\.\/)+assets\//, "/assets/");
+        const cleanSrc = src.replace(/^(\.\.\/)+assets\//, "./assets/").replace(/^assets\//, "./assets/");
         return `<div class="sketch-frame"><img src="${cleanSrc}" alt="${alt}" loading="lazy" /></div>`;
       })
       .replace(/`([^`]+)`/g, "<code>$1</code>")

@@ -718,31 +718,31 @@ window.InteractiveLabs = (function () {
 
   const labSketches = {
     slice: {
-      src: "/assets/golang-learning-illustrations/02-slice-shared-pollution.png",
+      src: "./assets/golang-learning-illustrations/02-slice-shared-pollution.png",
       caption: "小黑手绘隐喻：切片共享底层覆写 vs [1:3:3] 加锁隔离"
     },
     utf8: {
-      src: "/assets/golang-learning-illustrations/01-utf8-byte-vs-rune.png",
+      src: "./assets/golang-learning-illustrations/01-utf8-byte-vs-rune.png",
       caption: "小黑手绘隐喻：按 byte 硬剪裂开乱码 vs []rune 整块端走"
     },
     defer: {
-      src: "/assets/golang-learning-illustrations/03-defer-lifo-stack.png",
+      src: "./assets/golang-learning-illustrations/03-defer-lifo-stack.png",
       caption: "小黑手绘隐喻：defer 后进先出弹簧井与注册时锁死 x=1"
     },
     iface: {
-      src: "/assets/golang-learning-illustrations/04-interface-typed-nil.png",
+      src: "./assets/golang-learning-illustrations/04-interface-typed-nil.png",
       caption: "小黑手绘隐喻：接口双格子胖指针与 typed-nil 警报门"
     },
     chan: {
-      src: "/assets/golang-learning-illustrations/05-goroutine-channel-sync.png",
+      src: "./assets/golang-learning-illustrations/05-goroutine-channel-sync.png",
       caption: "小黑手绘隐喻：无缓冲死等握手 vs 有缓冲放完就走与发送方 close"
     },
     pointer: {
-      src: "/assets/golang-learning-illustrations/06-pointer-stack-escape.png",
+      src: "./assets/golang-learning-illustrations/06-pointer-stack-escape.png",
       caption: "小黑手绘隐喻：栈上随帧极速回收 vs return &c 逃逸到堆"
     },
     context: {
-      src: "/assets/golang-learning-illustrations/08-context-cancel-tree.png",
+      src: "./assets/golang-learning-illustrations/08-context-cancel-tree.png",
       caption: "小黑手绘隐喻：超时/cancel() 一拉全停 vs 子断不伤父"
     }
   };
