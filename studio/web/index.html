@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GoLang 互动学习工作台 · 五语言对照 + 数形结合实验室</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="gopher-badge">Go 1.27</span>
+      <div>
+        <h1>GoLang 互动学习工作台</h1>
+        <p class="subtitle">五语言横向对比 · 数形结合动态沙盒 · 在线运行与自动判题</p>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" id="mainNav">
+      <button class="nav-tab active" data-tab="lessons">📚 课程与运行</button>
+      <button class="nav-tab" data-tab="labs">🔬 数形结合实验室</button>
+      <button class="nav-tab" data-tab="compare">⚖️ 五语言对照台</button>
+      <button class="nav-tab" data-tab="quiz">🎯 闯关小测 & 练习判题</button>
+    </nav>
+
+    <div class="topbar-stats">
+      <div class="stat-pill" title="已标记掌握的课程数">
+        课程进度 <strong id="lessonProgressText">0 / 16</strong>
+      </div>
+      <div class="stat-pill" title="小测答对题数">
+        小测 <strong id="quizScoreText">0 / 32</strong>
+      </div>
+      <div class="stat-pill" title="已通过自动测试的练习数">
+        练习 <strong id="exercisePassText">0 / 16</strong>
+      </div>
+      <button class="btn-icon" id="themeToggle" title="切换深色/浅色主题">🌓</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- ==================== TAB 1: 课程与在线运行 ==================== -->
+    <section class="tab-panel active" id="tab-lessons">
+      <aside class="sidebar">
+        <div class="sidebar-header">
+          <input type="text" id="lessonSearch" class="search-input" placeholder="搜索课程或知识点..." />
+          <div class="progress-track">
+            <div class="progress-fill" id="lessonProgressBar" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="lesson-list" id="lessonList"></div>
+      </aside>
+
+      <section class="content-area">
+        <div class="lesson-toolbar">
+          <div class="lesson-title-wrap">
+            <span class="stage-tag" id="currentStageTag">阶段 1</span>
+            <h2 id="currentLessonTitle">加载中...</h2>
+          </div>
+          <div class="toolbar-actions">
+            <button class="btn btn-primary" id="btnRunLesson">▶ 运行本课 (go run)</button>
+            <button class="btn btn-warn" id="btnRunRace" title="开启并发竞态检测">⚡ 竞态检测 (-race)</button>
+            <button class="btn btn-info" id="btnRunTest" style="display:none">🧪 单元测试 (go test)</button>
+            <button class="btn btn-outline" id="btnToggleDone">✓ 标记掌握</button>
+          </div>
+        </div>
+
+        <div class="subtabs">
+          <button class="subtab active" data-subtab="code">📄 源码浏览</button>
+          <button class="subtab" data-subtab="readme">📖 五语言精讲笔记</button>
+          <button class="subtab" data-subtab="sandbox">✏️ 沙盒改写试跑</button>
+          <div class="extra-files" id="extraFilePills"></div>
+        </div>
+
+        <div class="split-body">
+          <div class="viewer-pane">
+            <div class="subpanel active" id="sub-code">
+              <pre class="code-viewer" id="lessonCodeView"></pre>
+            </div>
+            <div class="subpanel" id="sub-readme">
+              <article class="markdown-body" id="lessonReadmeView"></article>
+            </div>
+            <div class="subpanel" id="sub-sandbox">
+              <div class="sandbox-bar">
+                <span>在临时隔离目录安全运行（支持标准库，12 秒超时保护）</span>
+                <div>
+                  <button class="btn btn-sm btn-outline" id="btnImportToSandbox">↺ 从当前课导入代码</button>
+                  <button class="btn btn-sm btn-primary" id="btnRunSandbox">▶ 运行沙盒代码</button>
+                </div>
+              </div>
+              <textarea id="sandboxEditor" class="code-editor" spellcheck="false"></textarea>
+            </div>
+          </div>
+
+          <div class="terminal-pane">
+            <div class="terminal-header">
+              <span>终端输出</span>
+              <span id="terminalMeta" class="terminal-meta">就绪</span>
+            </div>
+            <pre class="terminal-output" id="lessonTerminal">点击上方「▶ 运行本课」即可在服务端真实执行 Go 代码并展示输出...</pre>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ==================== TAB 2: 数形结合实验室 ==================== -->
+    <section class="tab-panel" id="tab-labs">
+      <div class="labs-shell">
+        <div class="lab-selector" id="labSelector">
+          <button class="lab-btn active" data-lab="slice">1. Slice 切片内存与污染沙盒</button>
+          <button class="lab-btn" data-lab="utf8">2. UTF-8 byte vs rune 拆解器</button>
+          <button class="lab-btn" data-lab="defer">3. defer LIFO 栈帧步进器</button>
+          <button class="lab-btn" data-lab="iface">4. 接口胖指针 & typed-nil</button>
+          <button class="lab-btn" data-lab="chan">5. Channel 与 select 超时</button>
+        </div>
+
+        <div class="lab-stage" id="labStage"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 五语言对照台 ==================== -->
+    <section class="tab-panel" id="tab-compare">
+      <div class="compare-shell">
+        <div class="compare-controls">
+          <div class="lang-toggles">
+            <span class="control-label">选择参照语言（与 Go 并排对比）：</span>
+            <label class="lang-chip active"><input type="checkbox" checked disabled /> Go (基准)</label>
+            <label class="lang-chip"><input type="checkbox" class="lang-check" value="java" checked /> Java</label>
+            <label class="lang-chip"><input type="checkbox" class="lang-check" value="kotlin" checked /> Kotlin</label>
+            <label class="lang-chip"><input type="checkbox" class="lang-check" value="python" checked /> Python</label>
+            <label class="lang-chip"><input type="checkbox" class="lang-check" value="js" checked /> JavaScript</label>
+          </div>
+          <div class="topic-pills" id="compareTopicPills"></div>
+        </div>
+        <div class="compare-content" id="compareContent"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 闯关小测 & 练习判题 ==================== -->
+    <section class="tab-panel" id="tab-quiz">
+      <div class="practice-shell">
+        <div class="practice-sidebar">
+          <h3>选择课程闯关</h3>
+          <div id="practiceLessonList" class="practice-lesson-list"></div>
+        </div>
+
+        <div class="practice-main">
+          <div class="practice-card">
+            <div class="card-head">
+              <div>
+                <h2 id="quizLessonHeading">第 01 课 · 随堂易错坑小测</h2>
+                <p class="muted">先心算运行结果再选择，即时验证你对 Go 底层机制的掌握。</p>
+              </div>
+              <span class="badge" id="quizLessonBadge">0 / 2 正确</span>
+            </div>
+            <div id="quizContainer" class="quiz-list"></div>
+          </div>
+
+          <div class="practice-card">
+            <div class="card-head">
+              <div>
+                <h2 id="exerciseHeading">课后编程练习与自动判题</h2>
+                <p class="muted" id="exerciseFileLabel">exercises/01_basics/exercise.go</p>
+              </div>
+              <div class="toolbar-actions">
+                <button class="btn btn-outline" id="btnResetExercise">↺ 重置模板</button>
+                <button class="btn btn-primary" id="btnGradeExercise">💾 保存并运行 go test 判题</button>
+              </div>
+            </div>
+
+            <div class="exercise-split">
+              <div class="exercise-editor-wrap">
+                <div class="pane-label">你的解答代码（可直接编辑，Tab 缩进）</div>
+                <textarea id="exerciseEditor" class="code-editor tall" spellcheck="false"></textarea>
+              </div>
+              <div class="exercise-test-wrap">
+                <div class="pane-label">判题测试用例（只读参考）</div>
+                <pre class="code-viewer compact" id="exerciseTestView"></pre>
+                <div class="pane-label" style="margin-top:10px">go test -v -race 判题输出</div>
+                <pre class="terminal-output compact" id="exerciseTerminal">点击右上角「💾 保存并运行 go test 判题」开始验证...</pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/curriculum_data.js"></script>
+  <script src="/labs.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
