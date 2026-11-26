@@ -215,7 +215,7 @@ window.InteractiveLabs = (function () {
               (b, bi) => `
             <div class="byte-box" title="byte[${g.startOffset + bi}]">
               <div>0x${b.toString(16).padStart(2, "0")}</div>
-              <div style="font-size:9px;color:var(--muted)">[${g.startOffset + bi}]</div>
+              <div style="font-size:9px;color:var(--muted-foreground)">[${g.startOffset + bi}]</div>
             </div>`
             )
             .join("")}
@@ -237,7 +237,7 @@ window.InteractiveLabs = (function () {
         </div>
 
         <div class="header-boxes">
-          <div class="header-box"><code>len(s)</code>（UTF-8 字节数 / <code>byte</code> 格子数）: <strong style="color:var(--accent);font-size:16px">${totalBytes}</strong></div>
+          <div class="header-box"><code>len(s)</code>（UTF-8 字节数 / <code>byte</code> 格子数）: <strong style="color:var(--go-cyan);font-size:16px">${totalBytes}</strong></div>
           <div class="header-box"><code>utf8.RuneCountInString(s)</code>（Unicode 字符数 / <code>rune</code> 卡片数）: <strong style="color:var(--green);font-size:16px">${chars.length}</strong></div>
         </div>
 
@@ -336,7 +336,7 @@ window.InteractiveLabs = (function () {
           </div>
           <div class="stack-box">
             <div class="pane-label">变量 / 返回值状态：</div>
-            <div style="font-family:var(--font-mono);margin-bottom:10px;color:var(--accent)">${escapeHtml(st.vars)}</div>
+            <div style="font-family:var(--font-mono);margin-bottom:10px;color:var(--go-cyan)">${escapeHtml(st.vars)}</div>
             <div class="pane-label">Defer 栈（顶部优先弹出 LIFO）：</div>
             ${
               st.stack.length
@@ -561,6 +561,161 @@ window.InteractiveLabs = (function () {
     };
   }
 
+  // ---------------- Lab 6: 指针传参 & 栈/堆逃逸分析模拟器 ----------------
+  let ptrMode = "value"; // "value" | "pointer" | "escape"
+  function renderPointerLab(container) {
+    const scenarios = {
+      value: {
+        code: `func addOne(c Counter) { // 值传递：拷贝整个结构体\n    c.Count++\n}\nfunc main() {\n    c := Counter{Count: 10}\n    addOne(c)\n}`,
+        stackMain: "c = {Count: 10} (栈帧 main)",
+        stackCallee: "c_copy = {Count: 11} (栈帧 addOne · 副本)",
+        heap: "（无堆分配 · 0 GC 压力）",
+        mainVal: 10,
+        tone: "danger",
+        note: "⚠️ 值传递只修改了 addOne 栈帧里的副本 c_copy！函数返回后栈帧销毁，main 中的 c.Count 依然是 10。"
+      },
+      pointer: {
+        code: `func addOne(p *Counter) { // 拷贝 8B 指针地址\n    p.Count++\n}\nfunc main() {\n    c := Counter{Count: 10}\n    addOne(&c)\n}`,
+        stackMain: "c = {Count: 11} (地址 0xc00010a000)",
+        stackCallee: "p = 0xc00010a000 (仅拷贝 8B 地址)",
+        heap: "（未逃逸出 main，仍在栈 Stack 上极速回收）",
+        mainVal: 11,
+        tone: "success",
+        note: "✅ 指针传递本质上是“值拷贝了 8 字节内存地址”，通过 p.Count++ 直接改写 main 栈帧里的 c，且未发生堆逃逸！"
+      },
+      escape: {
+        code: `func newCounter() *Counter {\n    c := Counter{Count: 1}\n    return &c // 返回局部变量指针 -> 逃逸到 Heap!\n}`,
+        stackMain: "ptr = 0xc000280000 (指向堆区)",
+        stackCallee: "newCounter 栈帧已弹出销毁",
+        heap: "Counter{Count: 1} @ 0xc000280000 (由 Go GC 托管)",
+        mainVal: 1,
+        tone: "info",
+        note: "🧠 逃逸分析：Go 编译器发现 &c 的生命周期超过了 newCounter 函数栈帧，自动把 c 分配到堆 Heap 上，彻底杜绝 C/C++ 悬垂指针问题。"
+      }
+    };
+    const sc = scenarios[ptrMode];
+
+    container.innerHTML = `
+      <div class="lab-card">
+        <h2>Lab 6：指针传递（<code>*T</code>）与编译器栈 / 堆逃逸分析</h2>
+        <p class="muted">切换 3 种写法，观察 <code>main</code> 栈帧、被调函数栈帧与 <code>Heap</code> 堆区的真实变化。</p>
+
+        <div class="lab-controls">
+          <button class="btn ${ptrMode === "value" ? "btn-warn" : "btn-outline"}" id="ptVal">1. 值传递 func(c Counter)</button>
+          <button class="btn ${ptrMode === "pointer" ? "btn-primary" : "btn-outline"}" id="ptPtr">2. 指针传递 func(p *Counter)</button>
+          <button class="btn ${ptrMode === "escape" ? "btn-info" : "btn-outline"}" id="ptEsc">3. 返回局部变量地址 &amp;c</button>
+        </div>
+
+        <pre class="code-viewer compact" style="margin-bottom:12px">${escapeHtml(sc.code)}</pre>
+
+        <div class="header-boxes">
+          <div class="header-box">
+            <strong>调用方栈帧 (Stack · main)：</strong><br/>
+            <code>${escapeHtml(sc.stackMain)}</code>
+          </div>
+          <div class="header-box">
+            <strong>被调函数栈帧 (Stack · callee)：</strong><br/>
+            <code>${escapeHtml(sc.stackCallee)}</code>
+          </div>
+          <div class="header-box" style="${ptrMode === "escape" ? "border-color:var(--amber);background:var(--amber-soft)" : ""}">
+            <strong>堆内存区 (Heap · GC)：</strong><br/>
+            <code>${escapeHtml(sc.heap)}</code>
+          </div>
+        </div>
+
+        <div class="lab-explain ${sc.tone === "danger" ? "danger" : sc.tone === "success" ? "success" : ""}">
+          ${sc.note}（当前 main 读取值 = <b>${sc.mainVal}</b>）
+        </div>
+      </div>
+    `;
+
+    container.querySelector("#ptVal").onclick = () => { ptrMode = "value"; renderPointerLab(container); };
+    container.querySelector("#ptPtr").onclick = () => { ptrMode = "pointer"; renderPointerLab(container); };
+    container.querySelector("#ptEsc").onclick = () => { ptrMode = "escape"; renderPointerLab(container); };
+  }
+
+  // ---------------- Lab 7: Context 超时与级联取消传播树 ----------------
+  let ctxState = {
+    elapsedMs: 0,
+    timeoutMs: 100,
+    manualCancelled: false,
+    childCancelled: false
+  };
+
+  function renderContextLab(container) {
+    const parentDone = ctxState.manualCancelled || ctxState.elapsedMs >= ctxState.timeoutMs;
+    const childDone = parentDone || ctxState.childCancelled;
+    const reason = ctxState.manualCancelled
+      ? "context.Canceled (主动调用 cancel)"
+      : ctxState.elapsedMs >= ctxState.timeoutMs
+      ? "context.DeadlineExceeded (超时到期)"
+      : "nil (运行中)";
+
+    container.innerHTML = `
+      <div class="lab-card">
+        <h2>Lab 7：<code>context.WithTimeout</code> 级联取消传播树模拟器</h2>
+        <p class="muted">单向树状广播：父 Context 取消会瞬间关闭所有子孙 <code>ctx.Done()</code>；子 Context 取消绝不反噬父节点。</p>
+
+        <div class="lab-controls">
+          <button class="btn btn-info" id="ctxStep">+40ms 时间推进 (当前 ${ctxState.elapsedMs}/${ctxState.timeoutMs}ms)</button>
+          <button class="btn btn-warn" id="ctxCancelParent">🛑 调用父 cancel()</button>
+          <button class="btn btn-outline" id="ctxCancelChild">✂️ 仅取消子 RPC</button>
+          <button class="btn btn-outline" id="ctxReset">↺ 重置</button>
+        </div>
+
+        <div class="header-boxes">
+          <div class="header-box">
+            <strong>Root：<code>context.Background()</code></strong><br/>
+            状态：<span style="color:var(--green)">🟢 永不取消</span>
+          </div>
+          <div class="header-box" style="${parentDone ? "border-color:var(--red);background:var(--red-soft)" : "border-color:var(--go-cyan)"}">
+            <strong>ReqCtx：<code>WithTimeout(100ms)</code></strong><br/>
+            ctx.Done()：${parentDone ? '<strong style="color:var(--red)">🔒 已关闭</strong>' : '<span style="color:var(--green)">阻塞监听中</span>'}<br/>
+            ctx.Err()：<code>${reason}</code>
+          </div>
+        </div>
+
+        <div class="header-boxes">
+          <div class="header-box" style="${parentDone ? "border-color:var(--red);background:var(--red-soft)" : ""}">
+            <strong>Worker A / DB 查询（继承 ReqCtx）</strong><br/>
+            状态：${parentDone ? "🛑 收到 &lt;-ctx.Done()，立即中断释放连接" : "🟢 正常执行查询..."}
+          </div>
+          <div class="header-box" style="${childDone ? "border-color:var(--red);background:var(--red-soft)" : ""}">
+            <strong>ChildRPC（派生子 Context）</strong><br/>
+            状态：${childDone ? (parentDone ? "🛑 随父节点级联关闭" : "🛑 子节点独立取消（不影响 DB 查询）") : "🟢 正常请求下游..."}
+          </div>
+        </div>
+
+        <div class="lab-explain ${parentDone ? "danger" : "success"}">
+          ${
+            parentDone
+              ? `📣 <b>广播完成</b>：<code>ReqCtx</code> 关闭后，其 <code>Done()</code> Channel 变为可读零值，下游所有阻塞在 <code>select { case &lt;-ctx.Done(): }</code> 的 Goroutine 同步优雅退出，避免协程泄漏！`
+              : ctxState.childCancelled
+              ? `✂️ <b>单向隔离</b>：仅取消了子 <code>ChildRPC</code>，父级 <code>ReqCtx</code> 与同级 <code>Worker A / DB</code> 依然正常运行！`
+              : `⏱️ 正在执行请求（已耗时 ${ctxState.elapsedMs}ms / 上限 ${ctxState.timeoutMs}ms）。点击「+40ms」观察超时，或点击「调用父 cancel()」。`
+          }
+        </div>
+      </div>
+    `;
+
+    container.querySelector("#ctxStep").onclick = () => {
+      ctxState.elapsedMs = Math.min(ctxState.timeoutMs, ctxState.elapsedMs + 40);
+      renderContextLab(container);
+    };
+    container.querySelector("#ctxCancelParent").onclick = () => {
+      ctxState.manualCancelled = true;
+      renderContextLab(container);
+    };
+    container.querySelector("#ctxCancelChild").onclick = () => {
+      ctxState.childCancelled = true;
+      renderContextLab(container);
+    };
+    container.querySelector("#ctxReset").onclick = () => {
+      ctxState = { elapsedMs: 0, timeoutMs: 100, manualCancelled: false, childCancelled: false };
+      renderContextLab(container);
+    };
+  }
+
   const labSketches = {
     slice: {
       src: "/assets/golang-learning-illustrations/02-slice-shared-pollution.png",
@@ -581,6 +736,14 @@ window.InteractiveLabs = (function () {
     chan: {
       src: "/assets/golang-learning-illustrations/05-goroutine-channel-sync.png",
       caption: "小黑手绘隐喻：无缓冲死等握手 vs 有缓冲放完就走与发送方 close"
+    },
+    pointer: {
+      src: "/assets/golang-learning-illustrations/06-pointer-stack-escape.png",
+      caption: "小黑手绘隐喻：栈上随帧极速回收 vs return &c 逃逸到堆"
+    },
+    context: {
+      src: "/assets/golang-learning-illustrations/08-context-cancel-tree.png",
+      caption: "小黑手绘隐喻：超时/cancel() 一拉全停 vs 子断不伤父"
     }
   };
 
@@ -608,6 +771,8 @@ window.InteractiveLabs = (function () {
       else if (labName === "defer") renderDeferLab(container);
       else if (labName === "iface") renderIfaceLab(container);
       else if (labName === "chan") renderChanLab(container);
+      else if (labName === "pointer") renderPointerLab(container);
+      else if (labName === "context") renderContextLab(container);
       appendSketchCard(labName, container);
     }
   };

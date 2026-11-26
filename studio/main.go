@@ -99,6 +99,7 @@ func main() {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{
 			"workspace": rootDir,
+			"intro":     readFileText(filepath.Join(rootDir, "README.md")),
 			"lessons":   items,
 		})
 	})

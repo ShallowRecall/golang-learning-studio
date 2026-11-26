@@ -22,6 +22,8 @@
 
 ### 1. 组合（Embedding）vs 传统继承结构图
 
+![无继承：匿名嵌入组合与字段自动提升](../../assets/golang-learning-illustrations/07-struct-embedding.png)
+
 ```mermaid
 flowchart TB
     subgraph Inheritance["Java / Kotlin / Python 继承 (Is-A, 强耦合)"]

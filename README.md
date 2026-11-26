@@ -44,7 +44,7 @@ flowchart TB
 
 ---
 
-## 三、推荐学习顺序（5 个阶段，共 16 课）
+## 三、推荐学习顺序（6 个阶段，共 18 课）
 
 ```mermaid
 flowchart LR
@@ -52,6 +52,7 @@ flowchart LR
     S2 --> S3["阶段 3: 函数与错误 (07-09)"]
     S3 --> S4["阶段 4: 组合/接口/泛型 (10-13)"]
     S4 --> S5["阶段 5: 并发与工程化 (14-16)"]
+    S5 --> S6["阶段 6: 现代特性与实战 (17-18)"]
 ```
 
 ### 阶段 1：基础语法与控制流（第 1 ~ 3 课）
@@ -68,7 +69,7 @@ flowchart LR
 | :---: | :--- | :--- | :--- |
 | 04 | [文档](./lessons/04_arrays_and_slices/README.md) · [代码](./lessons/04_arrays_and_slices/main.go) | 值语义数组、切片底层三元组、`append` 扩容、切片表达式与 `copy` | `go run ./lessons/04_arrays_and_slices` |
 | 05 | [文档](./lessons/05_maps_and_sets/README.md) · [代码](./lessons/05_maps_and_sets/main.go) | `map` 增删改查、`comma-ok`、`nil map` 陷阱、有序遍历与 Set 模式 | `go run ./lessons/05_maps_and_sets` |
-| 06 | [文档](./lessons/06_pointers_and_memory/README.md) · [代码](./lessons/06_pointers_and_memory/main.go) | `&` 取址与 `*` 解引用、`new` 与 `&T{}`、Go 全值传递本质 | `go run ./lessons/06_pointers_and_memory` |
+| 06 | [文档](./lessons/06_pointers_and_memory/README.md) · [代码](./lessons/06_pointers_and_memory/main.go) | `&` 取址与 `*` 解引用、`new` 与 `&T{}`、Go 全值传递本质与逃逸分析 | `go run ./lessons/06_pointers_and_memory` |
 
 ### 阶段 3：函数、延迟执行与错误处理（第 7 ~ 9 课）
 
@@ -93,7 +94,14 @@ flowchart LR
 | :---: | :--- | :--- | :--- |
 | 14 | [文档](./lessons/14_goroutines_and_channels/README.md) · [代码](./lessons/14_goroutines_and_channels/main.go) | Goroutine、`WaitGroup`、有/无缓冲 Channel、`close` 与 `select` | `go run ./lessons/14_goroutines_and_channels` |
 | 15 | [文档](./lessons/15_sync_and_context/README.md) · [代码](./lessons/15_sync_and_context/main.go) | 数据竞争与 `-race`、`Mutex`/`RWMutex`/`Once`、`context` 超时与取消 | `go run -race ./lessons/15_sync_and_context` |
-| 16 | [文档](./lessons/16_testing_and_stdlib/README.md) · [代码](./lessons/16_testing_and_stdlib/main.go) | 表格驱动单元测试、基准测试、`encoding/json`、`time` 魔法时间 | `go run ./lessons/16_testing_and_stdlib` / `go test -v ./lessons/16_testing_and_stdlib` |
+| 16 | [文档](./lessons/16_testing_and_stdlib/README.md) · [代码](./lessons/16_testing_and_stdlib/main.go) | 表格驱动单元测试、基准测试、`encoding/json`、`time` 魔法时间 | `go test -v ./lessons/16_testing_and_stdlib` |
+
+### 阶段 6：Go 1.23~1.27 现代特性与综合实战收官（第 17 ~ 18 课）
+
+| 顺序 | 课程目录与文档 | 核心知识点 | 运行命令 |
+| :---: | :--- | :--- | :--- |
+| 17 | [文档](./lessons/17_modern_go_features/README.md) · [代码](./lessons/17_modern_go_features/main.go) | `iter.Seq` 迭代器、`unique.Make`、`os.OpenRoot`、`WaitGroup.Go`、`testing/synctest`、`b.Loop()` | `go test -v ./lessons/17_modern_go_features` |
+| 18 | [文档](./lessons/18_capstone_task_hub/README.md) · [代码](./lessons/18_capstone_task_hub/main.go) | **收官实战**：`net/http` 路由 + 有界 Worker Pool + `RWMutex`/`atomic` + `Context` 超时 + `httptest` | `go test -v -race ./lessons/18_capstone_task_hub` |
 
 ---
 
@@ -106,11 +114,12 @@ go run ./studio
 # 启动后在浏览器打开: http://127.0.0.1:8080
 ```
 
-工作台包含 4 大核心模块：
-1. **📚 课程与在线运行**：浏览 16 课源码/文档、学习进度打卡，一键在真实 Go 环境中执行 `go run` / `go test` / `-race` 或沙盒改写试跑。
-2. **🔬 数形结合实验室**：5 个可交互动态演示（Slice 共享数组污染沙盒、UTF-8 `byte`/`rune` 拆解器、`defer` LIFO 步进器、接口胖指针 `typed-nil`、Channel 阻塞/关闭模拟器）。
-3. **⚖️ 五语言对照台**：支持自由勾选 **Java / Kotlin / Python / JS** 与 Go 并排对照。
-4. **🎯 闯关小测 & 练习判题**：32 道易错坑小测 + 16 套 `exercises/` 编程练习，支持网页编辑后保存并用 `go test -v -race` 自动判题。
+工作台包含 5 大核心体验：
+1. **📚 精讲阅读与划词笔记**：支持浅色纸张/深色夜间切换、划词 4 色高亮与「写想法」数字角标、离线 Mermaid 矢量流程图、8 张小黑手绘隐喻图及放大灯箱。
+2. **📄 源码与在线沙盒**：浏览 18 课源码，一键在真实 Go 1.27 环境中执行 `go run` / `go test` / `-race` 或沙盒改写试跑。
+3. **🔬 数形结合实验室**：7 个动态可视化实验室（Slice 共享数组污染、UTF-8 `byte`/`rune`、`defer` LIFO 步进、接口 `typed-nil`、Channel 模拟器、指针与栈/堆逃逸、`Context` 级联取消树）。
+4. **⚖️ 五语言对照台**：覆盖全部 18 课主题，支持自由勾选 **Java / Kotlin / Python / JS** 与 Go 并排对照。
+5. **🎯 闯关小测 & 练习判题**：36 道易错坑小测 + 18 套 `exercises/` 编程练习，支持网页编辑后保存并用 `go test -v -race` 自动判题。
 
 ---
 

@@ -35,6 +35,8 @@
 
 就像 JS 的 `AbortController` 或 Kotlin 的父子协程 `Job` 树，父 Context 一旦取消/超时，**整棵子树瞬间全部收到信号**：
 
+![超时/cancel 一拉全停 vs 子断不伤父](../../assets/golang-learning-illustrations/08-context-cancel-tree.png)
+
 ```mermaid
 flowchart TD
     Root["context.Background() 根上下文"] --> ReqCtx["WithTimeout(100ms)\n收到请求时创建"]

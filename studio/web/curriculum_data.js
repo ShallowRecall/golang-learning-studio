@@ -3,7 +3,7 @@
 window.COMPARE_TOPICS = [
   {
     id: "vars",
-    title: "1. 变量、常量与枚举",
+    title: "01. 变量、常量与枚举",
     takeaway: "Go 函数内用 := 声明，且未使用局部变量会直接编译报错；枚举靠 const + iota 生成。",
     snippets: {
       go: `const (\n    _ = iota\n    Read = 1 << (iota - 1) // 1\n    Write                  // 2\n)\nname := "Recall"\na, b := 1, 2\na, b = b, a`,
@@ -15,7 +15,7 @@ window.COMPARE_TOPICS = [
   },
   {
     id: "strings",
-    title: "2. 字符串与中文编码",
+    title: "02. 字符串与中文编码",
     takeaway: "Go 的 len(s) 返回 UTF-8 字节数（中文占 3 字节）；按字符处理要转 []rune 或用 utf8.RuneCountInString。",
     snippets: {
       go: `s := "Go语言"\nlen(s)                    // 8 (bytes)\nlen([]rune(s))            // 4 (runes)\nr := []rune(s)\nr[2] = '编'\ns2 := string(r)`,
@@ -26,8 +26,20 @@ window.COMPARE_TOPICS = [
     }
   },
   {
+    id: "control_flow",
+    title: "03. 流程控制与 switch",
+    takeaway: "Go 只有 for 关键字；switch 默认自动 break 不穿透（除非显式写 fallthrough），且 if 支持前置短声明。",
+    snippets: {
+      go: `if v, err := fetch(); err != nil {\n    return err\n}\nfor i := range 3 { fmt.Println(i) } // Go 1.22+\nswitch code {\ncase 200, 201:\n    ok()\ndefault:\n    fail()\n}`,
+      java: `for (int i = 0; i < 3; i++) {}\n// Java 14+ 箭头 switch 不穿透\nswitch (code) {\n    case 200, 201 -> ok();\n    default -> fail();\n}`,
+      kotlin: `for (i in 0 until 3) {}\nwhen (code) {\n    200, 201 -> ok()\n    else -> fail()\n}`,
+      python: `for i in range(3):\n    print(i)\nmatch code:\n    case 200 | 201: ok()\n    case _: fail()`,
+      js: `for (let i = 0; i < 3; i++) {}\nswitch (code) {\n  case 200:\n  case 201: ok(); break; // 必须手动 break!\n  default: fail();\n}`
+    }
+  },
+  {
     id: "slices",
-    title: "3. 动态数组 / 切片",
+    title: "04. 动态数组 / 切片",
     takeaway: "Python/JS 切片会新建副本；Go 切片 s[1:3] 共享底层数组内存！想隔离必须用 s[1:3:3] 或 slices.Clone。",
     snippets: {
       go: `base := []int{1, 2, 3, 4, 5}\n// 安全三下标切分(Cap=2)，append 不污染 base\nsub := base[1:3:3]\nsub = append(sub, 99)\nslices.Sort(base)`,
@@ -39,7 +51,7 @@ window.COMPARE_TOPICS = [
   },
   {
     id: "maps",
-    title: "4. Map 判存与 Set 集合",
+    title: "05. Map 判存与 Set 集合",
     takeaway: "Go 用 v, ok := m[k] 区分键不存在与零值；Set 惯用零字节开销的 map[T]struct{}。",
     snippets: {
       go: `m := make(map[string]int)\nif v, ok := m["k"]; ok {\n    fmt.Println(v)\n}\nset := map[string]struct{}{}\nset["go"] = struct{}{}`,
@@ -50,8 +62,44 @@ window.COMPARE_TOPICS = [
     }
   },
   {
+    id: "pointers",
+    title: "06. 指针与栈/堆逃逸",
+    takeaway: "Go 一切传参皆值拷贝；传 *T 可原地修改且避免大结构体拷贝，函数返回局部变量地址 &v 由逃逸分析自动放堆上。",
+    snippets: {
+      go: `func inc(p *int) { *p++ }\nfunc newUser() *User {\n    u := User{Name: "A"}\n    return &u // 编译器自动逃逸到 Heap\n}`,
+      java: `// 对象变量天生是引用，基本类型无法取地址\nvoid inc(AtomicInteger p) {\n    p.incrementAndGet();\n}`,
+      kotlin: `// 无显式指针，对象默认堆引用\nfun inc(box: IntArray) { box[0]++ }`,
+      python: `# 一切皆对象引用；int 不可变无法原地 ++ \ndef inc(box: list[int]):\n    box[0] += 1`,
+      js: `// 原始值按值传，对象按引用共享\nfunction inc(box) {\n  box.value++;\n}`
+    }
+  },
+  {
+    id: "functions",
+    title: "07. 多返回值与闭包",
+    takeaway: "Go 原生支持多返回值 (val, err) 无需包装类；闭包按引用捕获外部变量，适合状态机与中间件。",
+    snippets: {
+      go: `func div(a, b int) (int, error) {\n    if b == 0 { return 0, errors.New("zero") }\n    return a / b, nil\n}\nfunc counter() func() int {\n    n := 0\n    return func() int { n++; return n }\n}`,
+      java: `// Java 无原生多返回值，需定义 record Result\nrecord Res(int val, String err) {}\nSupplier<Integer> counter() {\n    var n = new int[]{0}; // lambda 要求 effectively final\n    return () -> ++n[0];\n}`,
+      kotlin: `fun div(a: Int, b: Int): Pair<Int, String?> = ...\nfun counter(): () -> Int {\n    var n = 0\n    return { ++n } // Kotlin 闭包可直接改 var\n}`,
+      python: `def div(a, b):\n    return (a // b, None) if b else (0, "zero")\ndef counter():\n    n = 0\n    def step(): nonlocal n; n += 1; return n\n    return step`,
+      js: `const div = (a, b) => (b ? [a / b, null] : [0, "zero"]);\nfunction counter() {\n  let n = 0;\n  return () => ++n;\n}`
+    }
+  },
+  {
+    id: "defer_panic",
+    title: "08. defer 与资源释放",
+    takeaway: "Go 用紧跟资源申请后的 defer f.Close()（按 LIFO 逆序执行）替代深层嵌套的 try-finally，代码线性无缩进。",
+    snippets: {
+      go: `f, err := os.Open(path)\nif err != nil { return err }\ndefer f.Close() // 注册时锁定 f，函数返回前自动执行`,
+      java: `try (var f = Files.newBufferedReader(path)) {\n    // try-with-resources，必须多一层缩进\n}`,
+      kotlin: `File(path).bufferedReader().use { reader ->\n    // AutoCloseable.use\n}`,
+      python: `with open(path) as f:\n    # 上下文管理器\n    data = f.read()`,
+      js: `const f = await fs.open(path);\ntry {\n  await f.readFile();\n} finally {\n  await f.close();\n}`
+    }
+  },
+  {
     id: "errors",
-    title: "5. 错误处理与错误链",
+    title: "09. 错误处理与错误链",
     takeaway: "Go 不用 try-catch 控制业务流程，而是显式返回 (T, error)，用 %w 包装 + errors.Is / errors.As 识别。",
     snippets: {
       go: `user, err := repo.Find(id)\nif err != nil {\n    if errors.Is(err, ErrNotFound) {\n        return nil, fmt.Errorf("svc: %w", err)\n    }\n    return nil, err\n}`,
@@ -63,7 +111,7 @@ window.COMPARE_TOPICS = [
   },
   {
     id: "oop",
-    title: "6. 结构体组合 vs 类继承",
+    title: "10. 结构体组合 vs 类继承",
     takeaway: "Go 没有 class 与继承，用 struct + 匿名嵌入（组合）+ 接收者方法实现复用。",
     snippets: {
       go: `type Base struct{ ID int64 }\ntype Article struct {\n    Base // 匿名嵌入，ID 自动提升\n    Title string\n}\nfunc (a *Article) Rename(t string) {\n    a.Title = t\n}`,
@@ -75,7 +123,7 @@ window.COMPARE_TOPICS = [
   },
   {
     id: "iface",
-    title: "7. 接口与多态",
+    title: "11. 接口与多态",
     takeaway: "Go 接口完全非侵入（无需写 implements），推荐在调用方按需定义 1~3 个方法的小接口。",
     snippets: {
       go: `type Notifier interface { Notify(string) error }\ntype Email struct{}\n// 无需声明 implements，自动满足接口\nfunc (Email) Notify(m string) error { return nil }\nvar _ Notifier = Email{} // 编译期校验`,
@@ -87,7 +135,7 @@ window.COMPARE_TOPICS = [
   },
   {
     id: "generics",
-    title: "8. 泛型约束",
+    title: "12. 泛型约束",
     takeaway: "Go 泛型基于 GC Shape 编译，[]int 无需装箱；约束支持 ~T 匹配衍生自定义类型。",
     snippets: {
       go: `type Number interface { ~int | ~float64 }\nfunc Sum[T Number](s []T) T {\n    var total T\n    for _, v := range s { total += v }\n    return total\n}`,
@@ -98,20 +146,44 @@ window.COMPARE_TOPICS = [
     }
   },
   {
-    id: "concurrency",
-    title: "9. 并发协程与超时控制",
-    takeaway: "Go 无函数染色（不用 async/await 传染），用 go fn() + chan + context.WithTimeout 优雅管理并发与取消。",
+    id: "packages",
+    title: "13. 包管理与可见性",
+    takeaway: "Go 用首字母大小写控制导出（无需 public/private 关键字），并用 internal/ 目录做编译期模块隔离。",
     snippets: {
-      go: `ctx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)\ndefer cancel()\nch := make(chan string, 1)\ngo func() { ch <- doWork() }()\nselect {\ncase res := <-ch: use(res)\ncase <-ctx.Done(): return ctx.Err()\n}`,
+      go: `// 首字母大写=导出，小写=包内私有\npackage helper\nfunc PublicAdd(a, b int) int { return a + b }\nfunc secretKey() string { return "x" }\n// go.mod 管理模块依赖`,
+      java: `package com.demo.helper;\npublic class MathUtil {\n    public static int add(int a, int b) { ... }\n    private static String secretKey() { ... }\n}`,
+      kotlin: `package com.demo.helper\nfun publicAdd(a: Int, b: Int) = a + b\ninternal fun moduleOnly() {} // 模块内可见`,
+      python: `# 约定俗成 _ 前缀表示私有，非强约束\ndef public_add(a, b): return a + b\ndef _secret_key(): return "x"`,
+      js: `// ESM 显式 export / 未导出即文件私有\nexport const publicAdd = (a, b) => a + b;\nconst secretKey = () => "x";`
+    }
+  },
+  {
+    id: "concurrency",
+    title: "14. 并发协程与 Channel",
+    takeaway: "Go 无函数染色（不用 async/await 传染），用 go fn() + Channel + select 实现 CSP 并发通信。",
+    snippets: {
+      go: `ch := make(chan string, 1)\ngo func() { ch <- doWork() }()\nselect {\ncase res := <-ch:\n    use(res)\ncase <-time.After(100 * time.Millisecond):\n    timeout()\n}`,
       java: `try (var scope = new StructuredTaskScope.ShutdownOnFailure()) {\n    var task = scope.fork(() -> doWork());\n    scope.joinUntil(Instant.now().plusMillis(100));\n    return task.get();\n}`,
       kotlin: `withTimeout(100L) {\n    val deferred = async { doWork() }\n    deferred.await()\n}`,
       python: `async with asyncio.timeout(0.1):\n    res = await asyncio.create_task(do_work())`,
-      js: `const ctrl = new AbortController();\nsetTimeout(() => ctrl.abort(), 100);\nconst res = await fetch(url, { signal: ctrl.signal });`
+      js: `const res = await Promise.race([\n  doWork(),\n  new Promise((_, rej) => setTimeout(rej, 100))\n]);`
+    }
+  },
+  {
+    id: "sync_ctx",
+    title: "15. 同步锁与 Context 取消",
+    takeaway: "共享状态用 sync.Mutex / RWMutex + -race 检测保护；请求级超时与取消信号靠 context.Context 沿调用链传递。",
+    snippets: {
+      go: `ctx, cancel := context.WithTimeout(parent, 100*time.Millisecond)\ndefer cancel()\nvar mu sync.Mutex\nmu.Lock()\ncount++\nmu.Unlock()`,
+      java: `var lock = new ReentrantLock();\nlock.lock();\ntry { count++; } finally { lock.unlock(); }\n// 超时依赖 Future.get(100, MILLISECONDS)`,
+      kotlin: `val mutex = Mutex()\nwithTimeout(100) {\n    mutex.withLock { count++ }\n}`,
+      python: `lock = threading.Lock()\nwith lock:\n    count += 1\n# 异步取消用 asyncio.Task.cancel()`,
+      js: `// JS 单线程无共享内存锁需求（Worker 用 Atomics）\nconst ctrl = new AbortController();\nsetTimeout(() => ctrl.abort(), 100);`
     }
   },
   {
     id: "testing",
-    title: "10. 表格驱动测试",
+    title: "16. 表格驱动测试",
     takeaway: "Go 原生内置 go test 与 Benchmark，无需第三方测试框架，社区统一用切片表格 + t.Run 子测试。",
     snippets: {
       go: `func TestAdd(t *testing.T) {\n    cases := []struct{ name string; a, b, want int }{\n        {"ok", 2, 3, 5},\n    }\n    for _, tc := range cases {\n        t.Run(tc.name, func(t *testing.T) {\n            if Add(tc.a, tc.b) != tc.want { t.Fail() }\n        })\n    }\n}`,
@@ -120,10 +192,34 @@ window.COMPARE_TOPICS = [
       python: `@pytest.mark.parametrize("a,b,want", [(2, 3, 5)])\ndef test_add(a, b, want):\n    assert add(a, b) == want`,
       js: `test.each([[2, 3, 5]])("add(%i,%i)", (a, b, want) => {\n  expect(add(a, b)).toBe(want);\n});`
     }
+  },
+  {
+    id: "modern_go",
+    title: "17. 现代特性 (iter/os.Root)",
+    takeaway: "Go 1.23+ 原生支持 iter.Seq 与 for range；Go 1.24+ 提供 os.OpenRoot 防路径穿越与 b.Loop()；Go 1.25+ 提供 wg.Go 与 synctest。",
+    snippets: {
+      go: `for x := range FilterSeq(nums, isEven) {\n    use(x)\n}\nroot, _ := os.OpenRoot("./public")\ndefer root.Close()\ndata, err := root.ReadFile("../secret") // 被拦截!\nwg.Go(func() { work() })`,
+      java: `nums.stream().filter(isEven).forEach(this::use);\n// 路径防穿越需手动 normalize().startsWith(base)`,
+      kotlin: `nums.asSequence().filter(::isEven).forEach(::use)\ncoroutineScope { launch { work() } }`,
+      python: `def filter_seq(items, pred):\n    for x in items:\n        if pred(x): yield x`,
+      js: `function* filterSeq(items, pred) {\n  for (const x of items) if (pred(x)) yield x;\n}`
+    }
+  },
+  {
+    id: "capstone",
+    title: "18. HTTP 服务与有界并发池",
+    takeaway: "Go 仅用标准库 net/http + chan Worker Pool + Context + httptest 即可构建零外部依赖的高并发微服务。",
+    snippets: {
+      go: `mux.HandleFunc("POST /tasks", func(w http.ResponseWriter, r *http.Request) {\n    ctx, cancel := context.WithTimeout(r.Context(), 100*time.Millisecond)\n    defer cancel()\n    res, err := hub.Submit(ctx, payload)\n    writeJSON(w, status(err), res)\n})`,
+      java: `@PostMapping("/tasks")\npublic ResponseEntity<Task> submit(@RequestBody Req req) {\n    return CompletableFuture.supplyAsync(() -> svc.run(req), pool)\n        .orTimeout(100, TimeUnit.MILLISECONDS);\n}`,
+      kotlin: `post("/tasks") {\n    withTimeout(100) { call.respond(hub.submit(call.receive())) }\n}`,
+      python: `@app.post("/tasks")\nasync def submit(req: Req):\n    async with asyncio.timeout(0.1):\n        return await hub.submit(req.payload)`,
+      js: `app.post("/tasks", async (req, reply) => {\n  const res = await limit(() => runWithTimeout(req.body.payload, 100));\n  return res;\n});`
+    }
   }
 ];
 
-// 每课 2 道精选易错题（共 32 题）
+// 每课 2 道精选易错题（共 36 题）
 window.LESSON_QUIZZES = {
   "01": [
     {
@@ -379,6 +475,38 @@ window.LESSON_QUIZZES = {
       options: ["忽略该字段永远不输出", "当 Remark 为零值（如空字符串）时不在 JSON 中输出该字段", "把 null 转成空字符串", "只允许反序列化不允许序列化"],
       answer: 1,
       explain: "omitempty 在字段为零值时省略输出；彻底忽略字段应使用 `json:\"-\"`。"
+    }
+  ],
+  "17": [
+    {
+      q: "在 Go 1.23+ 的 iter.Seq[T] 迭代器函数内部，当调用方在 for range 循环中执行 break 时会发生什么？",
+      code: "",
+      options: ["yield(v) 会返回 false，提示迭代器应立刻 return 终止", "程序会触发 panic", "迭代器继续在后台跑完所有数据", "编译器禁止在 iter.Seq 上使用 break"],
+      answer: 0,
+      explain: "iter.Seq[V] 的签名是 func(yield func(V) bool)。遇到 break/return 时 yield 返回 false，生成器必须立即退出。"
+    },
+    {
+      q: "为什么 Go 1.24+ 推荐用 os.OpenRoot(dir) 来读写用户上传或请求的文件路径？",
+      code: "",
+      options: ["速度比 os.ReadFile 快 10 倍", "由系统级根句柄保证无法通过 ../ 或符号链接逃逸到 dir 之外", "可以自动解压 zip 文件", "能绕过文件权限检查"],
+      answer: 1,
+      explain: "os.Root 会在底层拦截一切超出根路径的相对路径与越权符号链接，彻底防止目录穿越漏洞。"
+    }
+  ],
+  "18": [
+    {
+      q: "在构建 HTTP 任务网关时，为什么通常使用“有界缓冲通道 + 固定数量 Worker”而不是每次请求直接无限制 go handle()？",
+      code: "",
+      options: ["Go 最多只能开 10 个 Goroutine", "防止突发流量同时创建海量协程把下游 DB/内存打爆（背压控制）", "固定 Worker 不需要加锁", "channel 不支持无限制创建"],
+      answer: 1,
+      explain: "虽然 Goroutine 很轻量，但下游数据库、文件描述符和内存有上限；有界 Worker Pool 可以把请求超时与背压优雅挡在网关层。"
+    },
+    {
+      q: "在使用 net/http 编写 API 单元测试时，标准库最轻量、零端口占用的测试工具是？",
+      code: "",
+      options: ["必须手动起 ListenAndServe(\":8080\") 再用 curl", "httptest.NewRecorder() 或 httptest.NewServer()", "只能安装第三方 Gin 测试包", "time.Sleep 等待监听"],
+      answer: 1,
+      explain: "httptest.NewRecorder 直接在内存中录制 Handler 响应（零网络开销），httptest.NewServer 则分配随机空闲端口进行端到端测试。"
     }
   ]
 };

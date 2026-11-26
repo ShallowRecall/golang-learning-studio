@@ -429,6 +429,78 @@ func FormatDateOnly(dateTimeStr string) (string, error) {
 }
 `,
 	},
+	{
+		ID: "17", Num: 17, Stage: "阶段 6：现代特性与综合实战",
+		Title: "17. Go 1.23~1.27 现代特性 (iter/os.Root/synctest)", LessonDir: "lessons/17_modern_go_features",
+		ExtraFiles:  []string{"modern_test.go"},
+		HasTest:     true,
+		ExerciseDir: "exercises/17_modern_go",
+		ExerciseStub: `package moderngo
+
+import (
+	"iter"
+	"os"
+)
+
+// [练习 17] Go 1.23~1.27 现代新特性
+// 要求：
+//   1. FilterSeq[T any](items []T, pred func(T) bool) iter.Seq[T]：
+//      返回一个 iter.Seq[T] 懒加载迭代器，只产出满足 pred(item) == true 的元素；
+//      注意：当 yield(item) 返回 false 时必须立刻 return 停止迭代！
+//   2. SafeReadUnderRoot(dir, relPath string) (string, error)：
+//      使用 os.OpenRoot(dir) 安全读取 relPath 文件内容（记住 defer root.Close()），
+//      从而自动拦截类似 "../secret.txt" 的路径穿越攻击。
+func FilterSeq[T any](items []T, pred func(T) bool) iter.Seq[T] {
+	return func(yield func(T) bool) {
+		// TODO: 遍历 items，若 pred(v) 为真则调用 yield(v)；若 !yield(v) 则 return
+		_ = items
+		_ = pred
+		_ = yield
+	}
+}
+
+func SafeReadUnderRoot(dir, relPath string) (string, error) {
+	// TODO: 使用 os.OpenRoot(dir) 打开目录并读取 relPath，注意处理错误与 defer root.Close()
+	_ = os.OpenRoot
+	return "", nil
+}
+`,
+	},
+	{
+		ID: "18", Num: 18, Stage: "阶段 6：现代特性与综合实战",
+		Title: "18. 综合实战收官：并发任务调度网关 (TaskHub)", LessonDir: "lessons/18_capstone_task_hub",
+		ExtraFiles:   []string{"hub_test.go"},
+		HasTest:      true,
+		RecommendRac: true,
+		ExerciseDir:  "exercises/18_capstone",
+		ExerciseStub: `package capstone
+
+import (
+	"context"
+)
+
+// [练习 18] 综合压轴：实现受控并发的有序批处理 Worker Pool
+// 要求：
+//   1. 使用不超过 workers 个并发 Goroutine 处理 jobs 中的每个任务（若 workers <= 0，按 1 处理）
+//   2. 返回切片 results 的长度与元素顺序必须与输入 jobs 严格一一对应（按原始下标填入 results[idx]）
+//   3. 只要任意任务返回非 nil error，或传入的 ctx 被取消/超时：
+//      - 尽快通过子 context 取消尚未完成的其余任务
+//      - 等待全部 worker 协程优雅退出后再返回第一个遇到的错误（无协程泄漏、无 -race 数据竞争！）
+func BatchExecute(
+	ctx context.Context,
+	workers int,
+	jobs []string,
+	fn func(ctx context.Context, job string) (string, error),
+) ([]string, error) {
+	// TODO: 结合 context.WithCancel / chan / sync.WaitGroup 实现并发安全、顺序保真的批处理
+	_ = ctx
+	_ = workers
+	_ = jobs
+	_ = fn
+	return nil, nil
+}
+`,
+	},
 }
 
 func findLessonByID(id string) (LessonMeta, bool) {

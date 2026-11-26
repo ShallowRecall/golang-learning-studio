@@ -36,6 +36,8 @@
 
 为什么 Go 函数返回局部变量的 `&c` 不会像 C 语言那样产生“悬空指针”？
 
+![栈上回收 vs return &c 逃逸到堆](../../assets/golang-learning-illustrations/06-pointer-stack-escape.png)
+
 ```mermaid
 flowchart TD
     Alloc["函数内声明变量 c := Counter{...}"] --> Check{"编译器逃逸分析: &c 是否被返回或被外部引用?"}

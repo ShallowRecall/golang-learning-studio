@@ -74,4 +74,4 @@ go test -bench=. -benchmem ./lessons/16_testing_and_stdlib
 
 ---
 
-上一课：[第 15 课](../15_sync_and_context/README.md) | 返回总目录：[README.md](../../README.md)
+上一课：[第 15 课](../15_sync_and_context/README.md) | 下一课：[第 17 课：Go 1.23~1.27 现代新特性](../17_modern_go_features/README.md)
