@@ -1575,12 +1575,18 @@
   }
 
   function inlineMd(str) {
-    return escapeHtml(str)
+    const codeSpans = [];
+    let html = escapeHtml(str).replace(/`([^`]+)`/g, (_, code) => {
+      const token = `\u0000CODE${codeSpans.length}\u0000`;
+      codeSpans.push(`<code>${code}</code>`);
+      return token;
+    });
+
+    html = html
       .replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => {
         const cleanSrc = src.replace(/^(\.\.\/)+assets\//, "./assets/").replace(/^assets\//, "./assets/");
         return `<div class="sketch-frame"><img src="${cleanSrc}" alt="${alt}" loading="lazy" /></div>`;
       })
-      .replace(/`([^`]+)`/g, "<code>$1</code>")
       .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
       .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, href) => {
         if (href === "./main.go") {
@@ -1596,6 +1602,8 @@
         }
         return `<span style="color:var(--go-cyan)">${label}</span>`;
       });
+
+    return html.replace(/\u0000CODE(\d+)\u0000/g, (_, index) => codeSpans[Number(index)]);
   }
 
   init();

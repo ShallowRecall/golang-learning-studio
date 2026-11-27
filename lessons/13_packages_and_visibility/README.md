@@ -46,6 +46,20 @@ import 路径 = go.mod 中的 module 名称  +  "/"  +  相对根目录的文件
             = "goWorkSpace"            +  "/"  +  "lessons/13_packages_and_visibility/helper"
 ```
 
+### 3. `go mod` 常用工作流
+
+```bash
+go mod tidy                 # 补齐或移除当前模块依赖
+go list -m all              # 查看模块及其依赖版本
+go mod why example.com/pkg  # 解释某个包为何被依赖
+go mod download             # 下载 go.mod 中声明的依赖
+go install example.com/tool@latest  # 安装命令行工具
+```
+
+- `go.sum` 在需要外部依赖时生成；纯标准库项目可以没有它。
+- 本地学习用 `module goWorkSpace` 可以运行。
+- 公开模块应使用可导入的仓库路径，例如 `github.com/<user>/golang-learning-studio`。
+
 ---
 
 ## 三、动手运行与小练习

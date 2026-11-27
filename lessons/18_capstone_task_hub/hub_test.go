@@ -2,11 +2,14 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestTaskHubHTTPFlowAndRace(t *testing.T) {
@@ -51,5 +54,29 @@ func TestTaskHubHTTPFlowAndRace(t *testing.T) {
 	handler.ServeHTTP(getRec, getReq)
 	if getRec.Code != http.StatusOK {
 		t.Fatalf("查询 task-001 期望 200, 实际 %d", getRec.Code)
+	}
+}
+func TestConcurrentSubmitAndClose(t *testing.T) {
+	for range 10 {
+		hub := NewTaskHub(2, 4, DemoRunner{})
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+
+		for range 12 {
+			wg.Go(func() {
+				<-start
+				ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+				defer cancel()
+				if _, err := hub.Submit(ctx, "job"); err != nil &&
+					!errors.Is(err, ErrHubClosed) &&
+					!errors.Is(err, context.DeadlineExceeded) {
+					t.Errorf("unexpected submit error: %v", err)
+				}
+			})
+		}
+
+		close(start)
+		hub.Close()
+		wg.Wait()
 	}
 }

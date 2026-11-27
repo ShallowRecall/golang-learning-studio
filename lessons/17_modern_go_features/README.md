@@ -10,9 +10,17 @@
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 懒加载迭代器 | **`iter.Seq[T]` + `range`** | `Stream<T>` | `sequence { yield(...) }` | 生成器 `def gen(): yield` | `function* () { yield }` |
 | 并发协程组 | **`wg.Go(func() { ... })`** | `StructuredTaskScope` | `coroutineScope { launch }` | `asyncio.TaskGroup()` | `Promise.all([...])` |
-| 安全沙盒目录 | **`os.OpenRoot(dir)`**（防 `../` 逃逸） | 需手动 `Path.normalize().startsWith()` | 同 Java | 需手动校验 `Path.resolve()` | 需手动 `path.resolve` 检查 |
+| 根目录受限访问 | **`os.OpenRoot(dir)`**（防 `../` 逃逸） | 需手动 `Path.normalize().startsWith()` | 同 Java | 需手动校验 `Path.resolve()` | 需手动 `path.resolve` 检查 |
 | 确定性并发测试 | **`testing/synctest` 虚拟时钟** | 需第三方 MockClock / Awaitility | `runTest`（协程虚拟时钟） | `freezegun` / 手动 mock loop | `jest.useFakeTimers()` |
 | 基准测试循环 | **`for b.Loop()`** | JMH `@Benchmark` | `kotlinx-benchmark` | `pytest-benchmark` | `bench()` / `tinybench` |
+
+| 示例特性 | 引入版本 |
+| :--- | :--- |
+| `iter.Seq` / `unique.Make` | Go 1.23 |
+| `os.OpenRoot` / `b.Loop()` | Go 1.24 |
+| `sync.WaitGroup.Go` / `testing/synctest` | Go 1.25 |
+
+> 本课示例覆盖 Go 1.23~1.25 的代表特性；1.26/1.27 内容需要后续单独补充。`os.OpenRoot` 只约束路径访问，不是完整的进程、网络或内存沙盒。
 
 ---
 

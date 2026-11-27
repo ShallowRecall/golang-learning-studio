@@ -50,7 +50,7 @@ func incrementByValue(c Counter) {
 }
 
 func incrementByPointer(c *Counter) {
-	// [原理] 这里拷贝的是“指针地址（8 字节）”，通过该地址可直接修改外部原对象
+	// [原理] 这里拷贝的是指针地址（64 位平台通常 8 字节），通过该地址可直接修改外部原对象
 	if c == nil {
 		return
 	}

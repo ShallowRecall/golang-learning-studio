@@ -30,16 +30,56 @@ flowchart LR
 
 ---
 
-## 三、动手运行与收官挑战
+## 三、需求与接口契约
+
+| 接口 | 成功行为 | 失败行为 |
+| :--- | :--- | :--- |
+| `POST /tasks` | 入队并等待任务完成，返回 `TaskRecord` | 空 payload 返回 400；超时返回 504；网关关闭返回 503 |
+| `GET /tasks?id=任务ID` | 返回已保存的任务记录 | 未找到返回 404 |
+| `GET /health` | 返回 `status` 与已完成任务数 | 无 |
+
+`POST /tasks` 的请求体包含：
+
+- `payload`：必填任务内容。
+- `timeoutMs`：可选，单次请求的超时时间。
+
+## 四、验收标准
+
+完成本课后，代码应满足以下条件：
+
+- 任意时刻并行执行的任务数不超过 `workers`。
+- 请求超时后，HTTP 返回 504，未完成的任务不再阻塞等待。
+- 任务记录由 `RWMutex` 保护，`completed` 由原子变量保护。
+- `Close` 只关闭一次，并与并发 `Submit` 安全协作。
+- 所有已接收任务完成后，`Close` 才返回。
+- 测试覆盖成功、超时、查询和并发关闭。
+
+## 五、实现步骤
+
+1. 定义 `JobRunner` 小接口，隔离真实任务执行。
+2. 创建有界 `queue`，启动固定数量的 Worker。
+3. Worker 读取任务，调用 `Runner.Run(ctx, payload)`，写入记录并通知请求方。
+4. `Submit` 负责入队、等待完成，并响应 `ctx.Done()`；`Close` 与 `Submit` 通过锁协调，避免 `send on closed channel`。
+5. `Handler` 负责 JSON 编解码、HTTP 状态码和错误映射。
+6. 用 `httptest` 做无端口测试，再补并发关闭测试。
+
+## 六、动手运行与扩展
 
 ```bash
 go run -race ./lessons/18_capstone_task_hub
 go test -v -race ./lessons/18_capstone_task_hub
+
+# 没有 CGO/C 编译器时先运行普通版本
+go run ./lessons/18_capstone_task_hub
+go test -v ./lessons/18_capstone_task_hub
 ```
 
+> `-race` 依赖 CGO 和 C 编译器。没有工具链时，普通测试仍然可以验证功能逻辑，但不能替代竞态检测。
+
 **收官思考与扩展：**
-1. 试着在 `Handler()` 里增加一个 `GET /tasks/all` 路由，使用第 17 课学到的 `maps.Keys` + `slices.Sorted` 按任务 ID 升序返回全部任务列表。
-2. 完成配套压轴练习 `exercises/18_capstone`：亲手实现一个支持顺序保真、Worker 并发控制和 `Context` 快速失败取消的 `BatchExecute` 函数！
+1. 在 `Handler()` 里增加 `GET /tasks/all`，使用 `maps.Keys` + `slices.Sorted` 按任务 ID 升序返回全部任务列表。
+2. 完成配套练习 `exercises/18_capstone`：实现支持顺序保真、Worker 并发控制和 `Context` 快速失败取消的 `BatchExecute`。
+3. 增加请求体大小限制、HTTP 服务超时和优雅关闭，比较教学实现与生产实现的差距。
 
 ---
 

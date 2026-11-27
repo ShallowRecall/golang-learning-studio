@@ -43,6 +43,8 @@ Remark    string   ──►  `json:"remark,omitempty"`   ──►  (值为 "" 
 SecretKey string   ──►  `json:"-"`                  ──►  (永远忽略, 不出现在 JSON 中)
 ```
 
+> 金额不要用 `float64` 表示。示例改用整数分（`amount_cents`），生产代码可选择整数分、字符串或十进制类型。
+
 ### 3. 表格驱动测试（Table-Driven Test）执行流
 
 ```mermaid
@@ -67,6 +69,9 @@ go test -v ./lessons/16_testing_and_stdlib
 
 # 运行基准测试与内存分配统计
 go test -bench=. -benchmem ./lessons/16_testing_and_stdlib
+
+# 查看测试覆盖率
+go test -cover ./lessons/16_testing_and_stdlib
 ```
 
 **课后练习：**

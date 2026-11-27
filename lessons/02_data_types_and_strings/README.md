@@ -36,6 +36,7 @@ rune 视角:   rune[0]='G' rune[1]='o'      rune[2]='语'             rune[3]='�
   - `len("Go语言")` 数的是底层格子数 = **8**（`byte` 数）。
   - `utf8.RuneCountInString("Go语言")` 数的是完整字符个数 = **4**（`rune` 数）。
   - 用 `s[2]` 取出来的是 `0xe8`（半个乱码字节）；用 `for idx, r := range s` 会自动跳 `idx = 0, 1, 2, 5` 按完整 `rune` 解码！
+  - `rune` 是一个 Unicode 码点，不等于用户看到的字素簇；emoji ZWJ、组合音标等还需要 grapheme cluster 切分。
 
 ### 2. 类型转换与避坑流向
 

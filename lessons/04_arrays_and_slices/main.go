@@ -46,7 +46,7 @@ func demoArrays() {
 }
 
 func demoSliceBasics() {
-	// [原理] 切片本质上是一个 24 字节的描述符结构（SliceHeader）：
+	// [原理] 切片本质上是一个描述符结构（SliceHeader），64 位平台通常为 24 字节：
 	//   struct SliceHeader {
 	//       Data unsafe.Pointer // 指向底层连续数组的指针
 	//       Len  int            // 当前元素个数：len(s)
@@ -124,9 +124,9 @@ func demoCopyNilAndDelete() {
 ================================================================================
 本课速记卡片（Cheat Sheet）：
   1. 日常开发几乎全用切片 []T，数组 [N]T 仅用于固定长度内存布局（如哈希摘要 [32]byte）。
-  2. 切片传参会拷贝“切片头（24字节）”，内部修改元素会反映到外部，但外部看不到内部 append 扩容。
+  2. 切片传参会拷贝切片头（64 位平台通常 24 字节），内部修改元素会反映到外部，但外部看不到内部 append 扩容。
   3. 必须使用 s = append(s, x) 接收返回值，因为扩容后底层数组指针会变。
-  4. 切分切片若不想影响原切片，用 s[low:high:high] 锁死容量或 slices.Clone(s)。
+  4. s[low:high:high] 只阻止 append 覆盖原数组；需要完全独立副本时用 slices.Clone(s)。
   5. 下一课：lessons/05_maps_and_sets（map、comma-ok、Set 模式与随机遍历）
 ================================================================================
 */

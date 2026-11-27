@@ -14,7 +14,7 @@ type LessonMeta struct {
 	ExerciseStub string   `json:"-"`
 }
 
-// lessonsCatalog 定义全部 16 课与 16 个练习的映射清单（严格白名单，防止路径穿越）
+// lessonsCatalog 定义全部 18 课与 18 个练习的映射清单（严格白名单，防止路径穿越）
 var lessonsCatalog = []LessonMeta{
 	{
 		ID: "01", Num: 1, Stage: "阶段 1：基础语法与控制流",

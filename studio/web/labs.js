@@ -53,7 +53,7 @@ window.InteractiveLabs = (function () {
     if (s.subOwnBacking) {
       ownSubHtml = `
         <div style="margin-top:12px">
-          <div class="pane-label">sub 扩容后分配的新底层数组（已与 base 彻底隔离）：</div>
+          <div class="pane-label">sub 扩容后分配的新底层数组（append 已不影响 base）：</div>
           <div class="mem-array">
             ${s.subOwnBacking
               .map(
@@ -72,7 +72,7 @@ window.InteractiveLabs = (function () {
     container.innerHTML = `
       <div class="lab-card">
         <h2>Lab 1：切片（Slice）底层数组与“共享污染”动态推演</h2>
-        <p class="muted">直观对比 <code>sub := base[1:3]</code>（未锁容量导致串改）与 <code>sub := base[1:3:3]</code>（安全三下标隔离）。</p>
+        <p class="muted">直观对比 <code>sub := base[1:3]</code>（未锁容量导致串改）与 <code>sub := base[1:3:3]</code>（三下标限制 append 容量）。</p>
 
         <div class="lab-controls">
           <button class="btn btn-info" id="slSubUnsafe">1. 普通切分 sub := base[1:3]</button>
@@ -88,11 +88,11 @@ window.InteractiveLabs = (function () {
 
         <div class="header-boxes">
           <div class="header-box">
-            <strong>base 切片头 (24B)：</strong><br/>
+            <strong>base 切片头 (64 位通常 24B)：</strong><br/>
             Ptr: &amp;backing[0] | Len: <strong>${s.baseLen}</strong> | Cap: <strong>${s.baseCap}</strong>
           </div>
           <div class="header-box">
-            <strong>sub 切片头 (24B)：</strong><br/>
+            <strong>sub 切片头 (64 位通常 24B)：</strong><br/>
             ${
               s.subActive
                 ? `Ptr: ${s.subOwnBacking ? "&amp;newArray[0]" : "&amp;backing[" + s.subStart + "]"} | Len: <strong>${s.subLen}</strong> | Cap: <strong>${s.subCap}</strong>`
@@ -126,7 +126,7 @@ window.InteractiveLabs = (function () {
       sliceState.subLen = 2;
       sliceState.subCap = 2;
       sliceState.message =
-        "✅ 已执行三下标全切片 <code>sub := base[1:3:3]</code>：把 <b>sub 的 Cap 锁死为 3 - 1 = 2</b>（Len == Cap）。现在点击「3. sub = append(sub, 999)」看看会怎样！";
+        "✅ 已执行三下标全切片 <code>sub := base[1:3:3]</code>：把 <b>sub 的 Cap 限制为 3 - 1 = 2</b>（Len == Cap）。注意已有元素仍与 base 共享；点击「3. sub = append(sub, 999)」后才会分配新数组。";
       sliceState.tone = "success";
       renderSliceLab(container);
     };
@@ -163,7 +163,7 @@ window.InteractiveLabs = (function () {
         st.subCap = newCap;
         st.pollutedIndex = -1;
         st.message =
-          `🛡️ <b>安全扩容隔离成功！</b>因为 Len == Cap，append 自动分配了新底层数组（Cap 翻倍为 ${newCap}）并拷贝旧元素，原 base 保持 <code>[1 2 3 4 5]</code> 毫发无损！`;
+          `🛡️ <b>append 扩容成功！</b>因为 Len == Cap，append 分配了新底层数组（Cap 翻倍为 ${newCap}）并拷贝旧元素。原有元素此前仍与 base 共享，扩容后这个新数组才独立。原 base 保持 <code>[1 2 3 4 5]</code>。`;
         st.tone = "success";
       }
       renderSliceLab(container);
@@ -719,7 +719,7 @@ window.InteractiveLabs = (function () {
   const labSketches = {
     slice: {
       src: "./assets/golang-learning-illustrations/02-slice-shared-pollution.png",
-      caption: "小黑手绘隐喻：切片共享底层覆写 vs [1:3:3] 加锁隔离"
+      caption: "小黑手绘隐喻：切片共享底层覆写 vs [1:3:3] 限制 append 容量"
     },
     utf8: {
       src: "./assets/golang-learning-illustrations/01-utf8-byte-vs-rune.png",

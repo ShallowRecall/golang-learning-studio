@@ -59,6 +59,7 @@ type jobRequest struct {
 type TaskHub struct {
 	runner    JobRunner
 	queue     chan jobRequest
+	submitMu  sync.RWMutex // 保护 queue 的发送与 close，避免 send on closed channel
 	wg        sync.WaitGroup
 	mu        sync.RWMutex
 	records   map[string]TaskRecord
@@ -125,7 +126,9 @@ func (h *TaskHub) Submit(ctx context.Context, payload string) (TaskRecord, error
 	if strings.TrimSpace(payload) == "" {
 		return TaskRecord{}, fmt.Errorf("submit: %w", ErrInvalidPayload)
 	}
+	h.submitMu.RLock()
 	if h.closed.Load() {
+		h.submitMu.RUnlock()
 		return TaskRecord{}, ErrHubClosed
 	}
 
@@ -139,7 +142,9 @@ func (h *TaskHub) Submit(ctx context.Context, payload string) (TaskRecord, error
 
 	select {
 	case h.queue <- req:
+		h.submitMu.RUnlock()
 	case <-ctx.Done():
+		h.submitMu.RUnlock()
 		return TaskRecord{}, ctx.Err()
 	}
 
@@ -159,10 +164,12 @@ func (h *TaskHub) Get(id string) (TaskRecord, bool) {
 }
 
 func (h *TaskHub) Close() {
+	h.submitMu.Lock()
 	if h.closed.CompareAndSwap(false, true) {
 		close(h.queue)
-		h.wg.Wait()
 	}
+	h.submitMu.Unlock()
+	h.wg.Wait()
 }
 
 // Handler 返回标准库 net/http 路由处理器（Go 1.22+ 方法路由）

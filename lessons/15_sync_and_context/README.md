@@ -62,7 +62,12 @@ flowchart TD
 ```bash
 # 强烈建议加上 -race 开启 Go 内置竞态检测器！
 go run -race ./lessons/15_sync_and_context
+
+# 若本机 CGO_ENABLED=0 或没有 C 编译器，先用普通模式理解示例
+go run ./lessons/15_sync_and_context
 ```
+
+> `-race` 依赖 CGO 和 C 编译器。准备好工具链后再启用；没有时不要把普通运行结果当成竞态检测结果。
 
 **课后练习：**
 1. 在 `demoMutex()` 中暂时去掉 `c.mu.Lock()` 和 `Unlock()`，然后运行 `go run -race ./lessons/15_sync_and_context`，亲眼看一次 `WARNING: DATA RACE` 的检测报告，再恢复锁代码。

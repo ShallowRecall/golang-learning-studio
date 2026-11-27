@@ -77,7 +77,7 @@ func demoUnique() {
 }
 
 func demoOSRoot() {
-	fmt.Println("\n=== 3. os.OpenRoot (Go 1.24+) 沙盒防路径穿越 ===")
+	fmt.Println("\n=== 3. os.OpenRoot (Go 1.24+) 根目录受限路径访问 ===")
 
 	tmpDir, err := os.MkdirTemp("", "go-root-demo-*")
 	if err != nil {
@@ -92,7 +92,7 @@ func demoOSRoot() {
 	_ = os.WriteFile(outsideSecret, []byte("TOP_SECRET"), 0o644)
 	_ = os.WriteFile(filepath.Join(publicDir, "hello.txt"), []byte("hello os.Root"), 0o644)
 
-	// [最佳实践] 用 os.OpenRoot 打开受控根目录，底层由系统调用阻止任何 ../ 或符号链接逃逸
+	// [最佳实践] os.OpenRoot 在路径解析层阻止 ../ 和越权符号链接；它不是完整的进程/网络沙盒
 	root, err := os.OpenRoot(publicDir)
 	if err != nil {
 		panic(err)
